@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PDA Scanner v3.3</title>
+  <style>
+    :root {
+      --bg-main: #0b0f14;
+      --bg-panel: #131a24;
+      --bg-input: #1b2432;
+      --border: #2a394e;
+      --accent: #38bdf8;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 10px;
+    }
+
+    .pda-shell {
+      width: 100%;
+      max-width: 600px;
+      background-color: var(--bg-panel);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Cabecera */
+    .pda-header {
+      background: #080c10;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .pda-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      background-color: var(--success);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .pda-clock {
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* Pestañas */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      background: #0d131a;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 13px 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .badge {
+      background: var(--accent);
+      color: #080c10;
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-size: 0.72rem;
+      margin-left: 4px;
+    }
+
+    /* Vistas */
+    .view {
+      display: none;
+      padding: 16px;
+      flex: 1;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* Selector de modo de escaneo */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #0d131a;
+      padding: 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 9px 10px;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mode-btn.active {
+      background: var(--bg-input);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .mode-hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: -8px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.98rem;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    }
+
+    input[readonly] {
+      background: #101620;
+      color: #cbd5e1;
+      border-color: #1e293b;
+      cursor: default;
+    }
+
+    /* Panel de comparación en vivo */
+    .audit-preview {
+      background: #0d131a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+
+    .stat-box {
+      background: var(--bg-input);
+      padding: 8px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .stat-label {
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-family: monospace;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .diff-ok { color: var(--success); border-color: rgba(34, 197, 94, 0.4); }
+    .diff-short { color: var(--danger); border-color: rgba(239, 68, 68, 0.4); }
+    .diff-over { color: var(--warning); border-color: rgba(245, 158, 11, 0.4); }
+
+    .status-banner {
+      grid-column: span 4;
+      padding: 7px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--text-muted);
+    }
+
+    .status-banner.ok { background: rgba(34, 197, 94, 0.15); color: var(--success); }
+    .status-banner.short { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+    .status-banner.over { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+    .status-banner.new { background: rgba(56, 189, 248, 0.15); color: var(--accent); }
+
+    /* Resumen financiero en Resultados */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #0d131a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .sum-item {
+      background: var(--bg-input);
+      padding: 7px 4px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+
+    .sum-title {
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .sum-num {
+      font-family: monospace;
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #080c10;
+      width: 100%;
+      padding: 14px;
+      font-size: 1rem;
+    }
+
+    .btn-secondary {
+      background: var(--bg-input);
+      color: var(--accent);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .btn-export {
+      background: #1e293b;
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      padding: 10px;
+      flex: 1;
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      font-size: 0.82rem;
+      padding: 10px;
+    }
+
+    /* Listas y filtros */
+    .filter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .action-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .records-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 46vh;
+      overflow-y: auto;
+    }
+
+    .record-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .record-card.st-ok { border-left-color: var(--success); }
+    .record-card.st-short { border-left-color: var(--danger); }
+    .record-card.st-over { border-left-color: var(--warning); }
+
+    .record-info h4 {
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+    }
+
+    .record-meta {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .record-code {
+      font-family: monospace;
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    .diff-pill {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .pill-ok { background: rgba(34, 197, 94, 0.15); color: var(--success); }
+    .pill-short { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+    .pill-over { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+    .pill-new { background: rgba(56, 189, 248, 0.15); color: var(--accent); }
+
+    .record-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+    }
+
+    .btn-mini {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .btn-mini.del { color: var(--danger); }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 25px 10px;
+      font-size: 0.88rem;
+    }
+
+    .info-panel {
+      background: #0d131a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: #080c10;
+      padding: 10px 18px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 100;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div class="pda-shell">
+  <!-- Cabecera -->
+  <div class="pda-header">
+    <div class="pda-title">
+      <span class="status-dot"></span>
+      Izalco Software -
+      PDA-SCANNER v3.3
+    </div>
+    <div class="pda-clock" id="clock">00:00:00</div>
+  </div>
+
+  <!-- Pestañas -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('capture')">Conteo</button>
+    <button class="tab-btn" onclick="switchTab('records')">Resultados <span class="badge" id="countBadge">0</span></button>
+    <button class="tab-btn" onclick="switchTab('catalog')">Inventario <span class="badge" id="catBadge">0</span></button>
+  </div>
+
+  <!-- VISTA 1: CONTEO Y COMPARACIÓN -->
+  <div id="view-capture" class="view active">
+    <div class="mode-switch">
+      <button type="button" class="mode-btn active" id="btnModeManual" onclick="setScanMode('manual')">Digitar Cantidad</button>
+      <button type="button" class="mode-btn" id="btnModeOneByOne" onclick="setScanMode('one_by_one')">Uno a Uno (+1)</button>
+    </div>
+    <div class="mode-hint" id="modeHint">Escanea el código, revisa datos/costo y digita la cantidad física.</div>
+
+    <form id="pdaForm">
+      <input type="hidden" id="inSystemFlag" value="false" />
+
+      <div class="form-group">
+        <label for="barcodeInput">1. Escanear Código de Barras</label>
+        <input type="text" id="barcodeInput" placeholder="Dispara el escáner..." autocomplete="off" autofocus />
+      </div>
+
+      <div class="input-row">
+        <div class="form-group" style="flex: 1;">
+          <label for="description">Descripción</label>
+          <input type="text" id="description" placeholder="Se carga automáticamente..." required />
+        </div>
+        <div class="form-group" style="width: 90px;">
+          <label for="unit">Unidad</label>
+          <input type="text" id="unit" placeholder="---" required />
+        </div>
+        <div class="form-group" style="width: 105px;">
+          <label for="unitCost">Costo Unit.</label>
+          <input type="number" id="unitCost" step="any" placeholder="0.00" oninput="updateLiveDiff()" />
+        </div>
+      </div>
+
+      <!-- Panel de Comparación Sistema vs Físico + Costo -->
+      <div class="audit-preview">
+        <div class="stat-box">
+          <div class="stat-label">Sistema</div>
+          <div class="stat-val" id="dispSystem">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Físico</div>
+          <div class="stat-val" id="dispPhysical">-</div>
+        </div>
+        <div class="stat-box" id="diffBox">
+          <div class="stat-label">Dif. Und</div>
+          <div class="stat-val" id="dispDiff">-</div>
+        </div>
+        <div class="stat-box" id="costDiffBox">
+          <div class="stat-label">Dif. Costo</div>
+          <div class="stat-val" id="dispCostDiff">-</div>
+        </div>
+        <div class="status-banner" id="statusBanner">ESPERANDO LECTURA DE CÓDIGO</div>
+      </div>
+
+      <div class="form-group" id="manualQtyGroup">
+        <label for="physicalQty">2. Digitar Cantidad Física (Enter para guardar)</label>
+        <input type="number" id="physicalQty" step="any" placeholder="0" oninput="updateLiveDiff()" required />
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="submitBtn">Registrar Conteo</button>
+      <button type="button" class="btn btn-secondary" id="cancelEditBtn" style="display:none; width:100%; margin-top:8px;" onclick="resetForm()">Limpiar / Cancelar</button>
+    </form>
+  </div>
+
+  <!-- VISTA 2: RESULTADOS Y DESCARGA -->
+  <div id="view-records" class="view">
+    <!-- Resumen Financiero -->
+    <div class="summary-grid">
+      <div class="sum-item">
+        <div class="sum-title">Valor Cuadrado</div>
+        <div class="sum-num" style="color: var(--success);" id="sumMatched">$0.00</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-title">Valor Físico Total</div>
+        <div class="sum-num" style="color: var(--accent);" id="sumPhysical">$0.00</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-title">Dif. Neta ($)</div>
+        <div class="sum-num" id="sumDiff">$0.00</div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="Buscar por código o descripción..." oninput="renderRecords()" />
+      <select id="statusFilter" onchange="renderRecords()">
+        <option value="ALL">Ver todos los conteos</option>
+        <option value="DIFF">Solo con diferencias (Falta o Sobra)</option>
+        <option value="FALTA">Solo Faltantes (-)</option>
+        <option value="SOBRA">Solo Sobrantes (+)</option>
+        <option value="CUADRA">Solo Cuadrados (0)</option>
+        <option value="NO_EN_SISTEMA">No registrados en sistema</option>
+      </select>
+    </div>
+
+    <div class="action-bar">
+      <button type="button" class="btn btn-export" onclick="exportCSV()">Descargar CSV</button>
+      <button type="button" class="btn btn-export" onclick="exportJSON()">Descargar JSON</button>
+      <button type="button" class="btn btn-danger" onclick="clearRecords()">Reiniciar Conteo</button>
+    </div>
+
+    <div class="records-list" id="recordsList"></div>
+  </div>
+
+  <!-- VISTA 3: INVENTARIO PRECARGADO -->
+  <div id="view-catalog" class="view">
+    <div class="info-panel">
+      Carga el inventario maestro en <strong>CSV</strong> o <strong>JSON</strong> con 5 columnas:<br/>
+      <code>codigo, descripcion, unidad, cantidad_sistema, costo_unitario</code>
+    </div>
+
+    <div class="action-bar">
+      <button type="button" class="btn btn-primary" style="flex:1; padding:10px;" onclick="document.getElementById('catalogFile').click()">Cargar Inventario (CSV / JSON)</button>
+      <input type="file" id="catalogFile" accept=".json,.csv,.txt" style="display:none" onchange="importCatalog(event)" />
+    </div>
+
+    <div class="action-bar">
+      <button type="button" class="btn btn-export" onclick="downloadSampleCatalog()">Descargar Plantilla CSV</button>
+      <button type="button" class="btn btn-danger" onclick="clearCatalog()">Borrar Inventario</button>
+    </div>
+
+    <div class="filter-bar">
+      <input type="text" id="catalogSearch" placeholder="Consultar stock y costo precargado..." oninput="renderCatalog()" />
+    </div>
+
+    <div class="records-list" id="catalogList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Mensaje</div>
+
+<script>
+  const RECORDS_KEY = 'pda_audit_v3_records';
+  const CATALOG_KEY = 'pda_audit_v3_catalog';
+
+  let records = JSON.parse(localStorage.getItem(RECORDS_KEY)) || [];
+  let catalog = JSON.parse(localStorage.getItem(CATALOG_KEY)) || [];
+  let currentSystemQty = 0;
+  let scanMode = 'manual';
+
+  // Formato moneda
+  function fmtMoney(val) {
+    const num = Number(val) || 0;
+    return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtSignedMoney(val) {
+    const num = Number(val) || 0;
+    const prefix = num > 0 ? '+' : (num < 0 ? '-' : '');
+    return prefix + '$' + Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // Reloj
+  setInterval(() => {
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString('es-ES');
+  }, 1000);
+
+  // Sonido de confirmación
+  function playBeep(type = 'ok') {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = type === 'ok' ? 880 : 300;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, type === 'ok' ? 90 : 220);
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+
+    if (tab === 'capture') {
+      document.querySelectorAll('.tab-btn')[0].classList.add('active');
+      document.getElementById('view-capture').classList.add('active');
+      setTimeout(() => document.getElementById('barcodeInput').focus(), 50);
+    } else if (tab === 'records') {
+      document.querySelectorAll('.tab-btn')[1].classList.add('active');
+      document.getElementById('view-records').classList.add('active');
+      renderRecords();
+    } else {
+      document.querySelectorAll('.tab-btn')[2].classList.add('active');
+      document.getElementById('view-catalog').classList.add('active');
+      renderCatalog();
+    }
+  }
+
+  function setScanMode(mode) {
+    scanMode = mode;
+    const btnManual = document.getElementById('btnModeManual');
+    const btnOne = document.getElementById('btnModeOneByOne');
+    const hint = document.getElementById('modeHint');
+    const qtyGroup = document.getElementById('manualQtyGroup');
+    const qtyInput = document.getElementById('physicalQty');
+    const submitBtn = document.getElementById('submitBtn');
+
+    if (mode === 'one_by_one') {
+      btnOne.classList.add('active');
+      btnManual.classList.remove('active');
+      hint.textContent = 'Modo +1 activo: cada escaneo suma +1 unidad y actualiza el costo al instante.';
+      qtyGroup.style.display = 'none';
+      qtyInput.required = false;
+      submitBtn.textContent = 'Sumar +1 Unidad';
+    } else {
+      btnManual.classList.add('active');
+      btnOne.classList.remove('active');
+      hint.textContent = 'Escanea el código, revisa datos/costo y digita la cantidad física.';
+      qtyGroup.style.display = 'block';
+      qtyInput.required = true;
+      submitBtn.textContent = 'Registrar Conteo';
+    }
+
+    document.getElementById('barcodeInput').focus();
+  }
+
+  function updateBadges() {
+    document.getElementById('countBadge').textContent = records.length;
+    document.getElementById('catBadge').textContent = catalog.length;
+  }
+
+  const barcodeEl = document.getElementById('barcodeInput');
+
+  barcodeEl.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleBarcodeScan();
+    }
+  });
+
+  barcodeEl.addEventListener('change', function() {
+    if (barcodeEl.value.trim()) {
+      handleBarcodeScan();
+    }
+  });
+
+  function handleBarcodeScan() {
+    const code = barcodeEl.value.trim();
+    if (!code) return;
+
+    const matched = lookupBarcode(false);
+
+    if (scanMode === 'one_by_one') {
+      const descVal = document.getElementById('description').value.trim();
+      const unitVal = document.getElementById('unit').value.trim();
+      const costVal = parseFloat(document.getElementById('unitCost').value) || 0;
+
+      if (!matched && (!descVal || !unitVal)) {
+        showToast('Código nuevo: completa descripción y unidad para sumar +1');
+        document.getElementById('description').focus();
+        return;
+      }
+
+      const prevRecord = records.find(r => r.code.toLowerCase() === code.toLowerCase());
+      const nextPhysical = Number(((prevRecord ? prevRecord.physical : 0) + 1).toFixed(4));
+
+      document.getElementById('physicalQty').value = nextPhysical;
+      saveRecord(code, descVal, unitVal, costVal, nextPhysical, matched, true);
+
+      barcodeEl.value = '';
+      barcodeEl.focus();
+    } else {
+      const physEl = document.getElementById('physicalQty');
+      if (matched) {
+        physEl.focus();
+        physEl.select();
+      } else {
+        document.getElementById('description').focus();
+      }
+    }
+  }
+
+  function lookupBarcode(clearPhysIfEmpty = true) {
+    const code = barcodeEl.value.trim();
+    if (!code) return false;
+
+    const item = catalog.find(c => String(c.codigo).trim().toLowerCase() === code.toLowerCase());
+    const descEl = document.getElementById('description');
+    const unitEl = document.getElementById('unit');
+    const costEl = document.getElementById('unitCost');
+    const physEl = document.getElementById('physicalQty');
+
+    if (item) {
+      descEl.value = item.descripcion;
+      descEl.readOnly = true;
+      unitEl.value = item.unidad || '';
+      unitEl.readOnly = true;
+      costEl.value = (parseFloat(item.costo_unitario) || 0).toFixed(2);
+      costEl.readOnly = true;
+
+      currentSystemQty = parseFloat(item.cantidad_sistema) || 0;
+      document.getElementById('inSystemFlag').value = 'true';
+      playBeep('ok');
+
+      const prev = records.find(r => r.code.toLowerCase() === code.toLowerCase());
+      if (clearPhysIfEmpty) {
+        physEl.value = prev ? prev.physical : '';
+      } else if (prev) {
+        physEl.value = prev.physical;
+      }
+      updateLiveDiff();
+      return true;
+    } else {
+      descEl.value = '';
+      descEl.readOnly = false;
+      unitEl.value = '';
+      unitEl.readOnly = false;
+      costEl.value = '';
+      costEl.readOnly = false;
+
+      currentSystemQty = 0;
+      document.getElementById('inSystemFlag').value = 'false';
+      if (clearPhysIfEmpty) physEl.value = '';
+      playBeep('warn');
+      updateLiveDiff();
+      return false;
+    }
+  }
+
+  function updateLiveDiff() {
+    const inSystem = document.getElementById('inSystemFlag').value === 'true';
+    const physRaw = document.getElementById('physicalQty').value;
+    const phys = physRaw === '' ? null : parseFloat(physRaw);
+    const unitCost = parseFloat(document.getElementById('unitCost').value) || 0;
+    const unitText = document.getElementById('unit').value.trim();
+
+    const dispSys = document.getElementById('dispSystem');
+    const dispPhys = document.getElementById('dispPhysical');
+    const dispDiff = document.getElementById('dispDiff');
+    const dispCostDiff = document.getElementById('dispCostDiff');
+    const diffBox = document.getElementById('diffBox');
+    const costDiffBox = document.getElementById('costDiffBox');
+    const banner = document.getElementById('statusBanner');
+
+    dispSys.textContent = inSystem ? currentSystemQty : (barcodeEl.value.trim() ? 'N/A' : '-');
+    dispPhys.textContent = phys !== null && !isNaN(phys) ? phys : '-';
+
+    if (phys === null || isNaN(phys)) {
+      dispDiff.textContent = '-';
+      dispCostDiff.textContent = '-';
+      diffBox.className = 'stat-box';
+      costDiffBox.className = 'stat-box';
+      if (barcodeEl.value.trim()) {
+        banner.className = inSystem ? 'status-banner ok' : 'status-banner new';
+        banner.textContent = inSystem
+          ? `MATCH OK (${fmtMoney(unitCost)}/u) - DIGITA EL FÍSICO`
+          : 'NO EXISTE EN SISTEMA - COMPLETA DATOS';
+      } else {
+        banner.className = 'status-banner';
+        banner.textContent = 'ESPERANDO LECTURA DE CÓDIGO';
+      }
+      return;
+    }
+
+    if (!inSystem) {
+      const valNew = Number((phys * unitCost).toFixed(2));
+      dispDiff.textContent = `+${phys}`;
+      dispCostDiff.textContent = fmtSignedMoney(valNew);
+      diffBox.className = 'stat-box diff-over';
+      costDiffBox.className = 'stat-box diff-over';
+      banner.className = 'status-banner new';
+      banner.textContent = `NO EN SISTEMA | VALOR HALLADO: ${fmtMoney(valNew)}`;
+      return;
+    }
+
+    const diff = Number((phys - currentSystemQty).toFixed(4));
+    const costDiff = Number((diff * unitCost).toFixed(2));
+    const physicalValue = Number((phys * unitCost).toFixed(2));
+
+    dispDiff.textContent = diff > 0 ? `+${diff}` : `${diff}`;
+    dispCostDiff.textContent = fmtSignedMoney(costDiff);
+
+    if (diff === 0) {
+      diffBox.className = 'stat-box diff-ok';
+      costDiffBox.className = 'stat-box diff-ok';
+      banner.className = 'status-banner ok';
+      banner.textContent = `CUADRADO EXACTO | VALOR: ${fmtMoney(physicalValue)}`;
+    } else if (diff < 0) {
+      diffBox.className = 'stat-box diff-short';
+      costDiffBox.className = 'stat-box diff-short';
+      banner.className = 'status-banner short';
+      banner.textContent = `FALTANTE: ${Math.abs(diff)} ${unitText} (${fmtSignedMoney(costDiff)})`.trim();
+    } else {
+      diffBox.className = 'stat-box diff-over';
+      costDiffBox.className = 'stat-box diff-over';
+      banner.className = 'status-banner over';
+      banner.textContent = `SOBRANTE: +${diff} ${unitText} (${fmtSignedMoney(costDiff)})`.trim();
+    }
+  }
+
+  function saveRecord(code, description, unit, unitCost, physical, inSystem, keepPreview = false) {
+    const system = inSystem ? currentSystemQty : 0;
+    const diff = Number((physical - system).toFixed(4));
+    const systemValue = Number((system * unitCost).toFixed(2));
+    const physicalValue = Number((physical * unitCost).toFixed(2));
+    const diffValue = Number((diff * unitCost).toFixed(2));
+
+    let status = 'CUADRA';
+    if (!inSystem) status = 'NO_EN_SISTEMA';
+    else if (diff < 0) status = 'FALTA';
+    else if (diff > 0) status = 'SOBRA';
+
+    const recordObj = {
+      id: Date.now(),
+      code,
+      description,
+      unit,
+      unitCost,
+      system,
+      systemValue,
+      physical,
+      physicalValue,
+      diff,
+      diffValue,
+      status,
+      inSystem,
+      timestamp: new Date().toLocaleString('es-ES')
+    };
+
+    const existingIdx = records.findIndex(r => r.code.toLowerCase() === code.toLowerCase());
+    if (existingIdx !== -1) {
+      records.splice(existingIdx, 1);
+    }
+    records.unshift(recordObj);
+
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+    updateBadges();
+    updateLiveDiff();
+    showToast(`${code}: ${physical} ${unit} (${fmtSignedMoney(diffValue)})`);
+
+    if (!keepPreview) {
+      resetForm();
+    }
+  }
+
+  document.getElementById('pdaForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const code = barcodeEl.value.trim();
+    const description = document.getElementById('description').value.trim();
+    const unit = document.getElementById('unit').value.trim();
+    const unitCost = parseFloat(document.getElementById('unitCost').value) || 0;
+    const inSystem = document.getElementById('inSystemFlag').value === 'true';
+
+    if (!code || !description) return;
+
+    if (scanMode === 'one_by_one') {
+      const prevRecord = records.find(r => r.code.toLowerCase() === code.toLowerCase());
+      const nextPhysical = Number(((prevRecord ? prevRecord.physical : 0) + 1).toFixed(4));
+      document.getElementById('physicalQty').value = nextPhysical;
+      saveRecord(code, description, unit, unitCost, nextPhysical, inSystem, true);
+      barcodeEl.value = '';
+      barcodeEl.focus();
+      return;
+    }
+
+    const physical = parseFloat(document.getElementById('physicalQty').value);
+    if (isNaN(physical)) return;
+    saveRecord(code, description, unit, unitCost, physical, inSystem, false);
+  });
+
+  function resetForm() {
+    document.getElementById('pdaForm').reset();
+    document.getElementById('inSystemFlag').value = 'false';
+    document.getElementById('description').readOnly = false;
+    document.getElementById('unit').value = '';
+    document.getElementById('unit').readOnly = false;
+    document.getElementById('unitCost').value = '';
+    document.getElementById('unitCost').readOnly = false;
+    currentSystemQty = 0;
+    document.getElementById('submitBtn').textContent = scanMode === 'one_by_one' ? 'Sumar +1 Unidad' : 'Registrar Conteo';
+    document.getElementById('cancelEditBtn').style.display = 'none';
+    updateLiveDiff();
+    barcodeEl.focus();
+  }
+
+  function editRecord(id) {
+    const item = records.find(r => r.id === id);
+    if (!item) return;
+
+    setScanMode('manual');
+    switchTab('capture');
+    barcodeEl.value = item.code;
+    lookupBarcode(false);
+    if (!item.inSystem) {
+      document.getElementById('description').value = item.description;
+      document.getElementById('unit').value = item.unit;
+      document.getElementById('unitCost').value = (item.unitCost || 0).toFixed(2);
+    }
+    document.getElementById('physicalQty').value = item.physical;
+    updateLiveDiff();
+    document.getElementById('submitBtn').textContent = 'Actualizar Conteo';
+    document.getElementById('cancelEditBtn').style.display = 'block';
+    document.getElementById('physicalQty').focus();
+    document.getElementById('physicalQty').select();
+  }
+
+  function deleteRecord(id) {
+    if (!confirm('¿Eliminar este conteo?')) return;
+    records = records.filter(r => r.id !== id);
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+    updateBadges();
+    renderRecords();
+  }
+
+  function clearRecords() {
+    if (!records.length || !confirm('¿Reiniciar todos los conteos realizados?')) return;
+    records = [];
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+    updateBadges();
+    renderRecords();
+    showToast('Conteos reiniciados');
+  }
+
+  function renderRecords() {
+    const listEl = document.getElementById('recordsList');
+    const q = document.getElementById('searchInput').value.toLowerCase().trim();
+    const stFilter = document.getElementById('statusFilter').value;
+
+    const filtered = records.filter(r => {
+      const matchText = !q || r.code.toLowerCase().includes(q) || r.description.toLowerCase().includes(q);
+      let matchStatus = true;
+      if (stFilter === 'DIFF') matchStatus = r.diff !== 0;
+      else if (stFilter !== 'ALL') matchStatus = r.status === stFilter;
+      return matchText && matchStatus;
+    });
+
+    // Calcular totales financieros del filtro actual
+    let totalMatchedVal = 0;
+    let totalPhysicalVal = 0;
+    let totalDiffVal = 0;
+
+    filtered.forEach(r => {
+      const uCost = Number(r.unitCost) || 0;
+      const physVal = r.physicalValue !== undefined ? Number(r.physicalValue) : Number((r.physical * uCost).toFixed(2));
+      const dVal = r.diffValue !== undefined ? Number(r.diffValue) : Number((r.diff * uCost).toFixed(2));
+      totalPhysicalVal += physVal;
+      totalDiffVal += dVal;
+      if (r.status === 'CUADRA') totalMatchedVal += physVal;
+    });
+
+    document.getElementById('sumMatched').textContent = fmtMoney(totalMatchedVal);
+    document.getElementById('sumPhysical').textContent = fmtMoney(totalPhysicalVal);
+    const sumDiffEl = document.getElementById('sumDiff');
+    sumDiffEl.textContent = fmtSignedMoney(totalDiffVal);
+    sumDiffEl.style.color = totalDiffVal === 0 ? 'var(--success)' : (totalDiffVal < 0 ? 'var(--danger)' : 'var(--warning)');
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="empty-state">No hay registros para este filtro.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(r => {
+      const uCost = Number(r.unitCost) || 0;
+      const physVal = r.physicalValue !== undefined ? Number(r.physicalValue) : Number((r.physical * uCost).toFixed(2));
+      const dVal = r.diffValue !== undefined ? Number(r.diffValue) : Number((r.diff * uCost).toFixed(2));
+
+      let cardClass = 'st-ok';
+      let pillClass = 'pill-ok';
+      let labelDiff = `CUADRA (${fmtMoney(physVal)})`;
+
+      if (r.status === 'NO_EN_SISTEMA') {
+        cardClass = 'st-over';
+        pillClass = 'pill-new';
+        labelDiff = `NUEVO +${r.physical} (${fmtSignedMoney(dVal)})`;
+      } else if (r.diff < 0) {
+        cardClass = 'st-short';
+        pillClass = 'pill-short';
+        labelDiff = `FALTA ${r.diff} (${fmtSignedMoney(dVal)})`;
+      } else if (r.diff > 0) {
+        cardClass = 'st-over';
+        pillClass = 'pill-over';
+        labelDiff = `SOBRA +${r.diff} (${fmtSignedMoney(dVal)})`;
+      }
+
+      return `
+        <div class="record-card ${cardClass}">
+          <div class="record-info">
+            <h4><span class="record-code">[${escapeHTML(r.code)}]</span> ${escapeHTML(r.description)}</h4>
+            <div class="record-meta">
+              Sist: <strong>${r.inSystem ? r.system : 'N/A'}</strong> | Fís: <strong>${r.physical} ${escapeHTML(r.unit)}</strong> | C/U: <strong>${fmtMoney(uCost)}</strong>
+            </div>
+          </div>
+          <div class="record-actions">
+            <div class="diff-pill ${pillClass}">${labelDiff}</div>
+            <div>
+              <button class="btn-mini" onclick="editRecord(${r.id})">Editar</button> ·
+              <button class="btn-mini del" onclick="deleteRecord(${r.id})">Borrar</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // --- CARGA DEL INVENTARIO MAESTRO (5 CAMPOS CON COSTO) ---
+  function importCatalog(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const text = e.target.result.trim();
+      try {
+        let parsed = [];
+        if (file.name.toLowerCase().endsWith('.json')) {
+          const json = JSON.parse(text);
+          parsed = json.map(row => ({
+            codigo: String(row.codigo || row.code || '').trim(),
+            descripcion: String(row.descripcion || row.description || '').trim(),
+            unidad: String(row.unidad || row.unidad_medida || row.unit || '').trim(),
+            cantidad_sistema: parseFloat(row.cantidad_sistema ?? row.sistema ?? row.stock ?? 0) || 0,
+            costo_unitario: parseFloat(row.costo_unitario ?? row.costo ?? row.cost ?? 0) || 0
+          })).filter(i => i.codigo);
+        } else {
+          const lines = text.split(/\r?\n/).filter(l => l.trim());
+          const sep = lines[0].includes(';') ? ';' : ',';
+          const firstLower = lines[0].toLowerCase();
+          const startIdx = (firstLower.includes('codigo') || firstLower.includes('descripcion')) ? 1 : 0;
+
+          for (let i = startIdx; i < lines.length; i++) {
+            const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+            if (cols[0]) {
+              parsed.push({
+                codigo: cols[0],
+                descripcion: cols[1] || '',
+                unidad: cols[2] || '',
+                cantidad_sistema: parseFloat(cols[3]) || 0,
+                costo_unitario: parseFloat(cols[4]) || 0
+              });
+            }
+          }
+        }
+
+        if (!parsed.length) throw new Error('Archivo vacío');
+        catalog = parsed;
+        localStorage.setItem(CATALOG_KEY, JSON.stringify(catalog));
+        updateBadges();
+        renderCatalog();
+        showToast(`Inventario cargado: ${catalog.length} ítems`);
+      } catch (err) {
+        alert('Error al leer el inventario. Verifica las columnas: codigo, descripcion, unidad, cantidad_sistema, costo_unitario.');
+      }
+      event.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function renderCatalog() {
+    const listEl = document.getElementById('catalogList');
+    const q = document.getElementById('catalogSearch').value.toLowerCase().trim();
+
+    if (!catalog.length) {
+      listEl.innerHTML = '<div class="empty-state">No hay inventario precargado. Sube tu CSV o JSON arriba.</div>';
+      return;
+    }
+
+    const filtered = catalog.filter(c =>
+      !q ||
+      c.codigo.toLowerCase().includes(q) ||
+      c.descripcion.toLowerCase().includes(q)
+    ).slice(0, 100);
+
+    listEl.innerHTML = filtered.map(c => `
+      <div class="record-card">
+        <div class="record-info">
+          <h4><span class="record-code">[${escapeHTML(c.codigo)}]</span> ${escapeHTML(c.descripcion)}</h4>
+          <div class="record-meta">Unidad: <strong>${escapeHTML(c.unidad)}</strong> | Costo Unit: <strong>${fmtMoney(c.costo_unitario)}</strong></div>
+        </div>
+        <div class="diff-pill pill-new">Sist: ${c.cantidad_sistema}</div>
+      </div>
+    `).join('');
+  }
+
+  function clearCatalog() {
+    if (!catalog.length || !confirm('¿Eliminar el inventario precargado?')) return;
+    catalog = [];
+    localStorage.setItem(CATALOG_KEY, JSON.stringify(catalog));
+    updateBadges();
+    renderCatalog();
+    showToast('Inventario borrado');
+  }
+
+  function downloadSampleCatalog() {
+    const sample = '\uFEFFcodigo,descripcion,unidad,cantidad_sistema,costo_unitario\n7501001,Tornillo Hexagonal 1/4,PZA,150,0.35\n7501002,Cable UTP Cat6 Bobina,MTS,305,0.85\n7501003,Aceite Sintetico 5W30,LTS,24,12.50\n';
+    downloadFile(sample, 'plantilla_inventario_valorizado.csv', 'text/csv;charset=utf-8;');
+  }
+
+  // --- EXPORTACIÓN DE AUDITORÍA VALORIZADA ---
+  function exportCSV() {
+    if (!records.length) return showToast('No hay conteos para descargar');
+    const headers = [
+      'Codigo', 'Descripcion', 'Unidad_Medida', 'Costo_Unitario',
+      'Cantidad_Sistema', 'Valor_Sistema', 'Conteo_Fisico', 'Valor_Fisico',
+      'Diferencia_Unidades', 'Valor_Diferencia', 'Estado', 'Fecha_Hora'
+    ];
+    const rows = records.map(r => {
+      const uCost = Number(r.unitCost) || 0;
+      const sysQty = r.inSystem ? r.system : 0;
+      const sysVal = Number((sysQty * uCost).toFixed(2));
+      const physVal = Number((r.physical * uCost).toFixed(2));
+      const diffVal = Number((r.diff * uCost).toFixed(2));
+
+      return [
+        `"${String(r.code).replace(/"/g, '""')}"`,
+        `"${String(r.description).replace(/"/g, '""')}"`,
+        `"${String(r.unit).replace(/"/g, '""')}"`,
+        uCost.toFixed(2),
+        sysQty,
+        sysVal.toFixed(2),
+        r.physical,
+        physVal.toFixed(2),
+        r.diff,
+        diffVal.toFixed(2),
+        r.status,
+        `"${String(r.timestamp).replace(/"/g, '""')}"`
+      ].join(',');
+    });
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    downloadFile(csvContent, `auditoria_valorizada_${new Date().toISOString().slice(0,10)}.csv`, 'text/csv;charset=utf-8;');
+  }
+
+  function exportJSON() {
+    if (!records.length) return showToast('No hay conteos para descargar');
+    downloadFile(JSON.stringify(records, null, 2), `auditoria_valorizada_${new Date().toISOString().slice(0,10)}.json`, 'application/json');
+  }
+
+  function downloadFile(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  updateBadges();
+</script>
+
+</body>
+</html>
